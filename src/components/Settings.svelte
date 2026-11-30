@@ -52,6 +52,10 @@
   </section>
   <div class="rule" bind:this={machinesEl}></div>
   <Machines bind:machine />
+  <!-- Bugs and ideas, to Dashboard; shows nothing until /_f.js has defined it. -->
+  <section class="feedback">
+    <ewo-feedback></ewo-feedback>
+  </section>
 </ewo-sheet>
 
 <style>
@@ -79,6 +83,14 @@
     flex-direction: column;
     gap: 2px;
     font: 800 16px/1.2 var(--body);
+  }
+  .feedback {
+    margin-top: 8px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .feedback:has(ewo-feedback:not(:defined)) {
+    display: none;
   }
   .rule {
     height: 1px;
