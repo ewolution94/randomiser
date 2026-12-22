@@ -56,6 +56,9 @@
   let jackpot: JackpotMachine;
   let race: RaceMachine;
 
+  // No update notice over a draw or its result (Dashboard's script reads this).
+  $effect(() => void document.documentElement.toggleAttribute('data-notice-wait', busy || Boolean(won)));
+
   onMount(() => {
     loadCensus();
     // A first visit has no names: the drawer asks for them.
