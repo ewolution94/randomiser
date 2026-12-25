@@ -66,4 +66,14 @@
       transition: scale 0.2s;
     }
   }
+  @media (orientation: landscape) and (max-height: 480px) {
+    .go {
+      padding: 7px 44px 5px 54px;
+      border-bottom-width: 4px;
+      gap: 2px;
+    }
+    .word {
+      font-size: 20px;
+    }
+  }
 </style>

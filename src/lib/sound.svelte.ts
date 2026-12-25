@@ -55,7 +55,8 @@ export function unlock() {
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    // Also 'interrupted', which is what an iPhone leaves behind after a call.
+    if (ctx.state !== 'running') void ctx.resume();
   } catch {
     ctx = null;
   }

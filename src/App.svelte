@@ -8,7 +8,7 @@
   use plays its way there, then the reveal. Everything lives on this device (state.svelte.ts).
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import Bar from './components/Bar.svelte';
   import Canopy from './components/Canopy.svelte';
   import Drawer from './components/Drawer.svelte';
@@ -22,7 +22,7 @@
   import { loadCensus } from './lib/census';
   import { secs, t, type Key } from './lib/i18n.svelte';
   import { fairIndex, pickIndex, sitOut, type Drama } from './lib/staging';
-  import { MODES, app, pool, save, type Mode, type Person } from './lib/state.svelte';
+  import { MODES, app, follow, pool, save, type Mode, type Person } from './lib/state.svelte';
   import { sfx, sound, unlock } from './lib/sound.svelte';
   import { wheelTurns } from './lib/tune';
 
@@ -42,6 +42,9 @@
   reducedQuery.addEventListener('change', () => (reduced = reducedQuery.matches));
 
   let busy = $state(false);
+  /** The names of the draw under way: the machines keep to them, whoever joins or leaves the list meanwhile. */
+  let drawn: Person[] | null = $state.raw(null);
+  const onShow = $derived(drawn ?? people);
   let drawerOpen = $state(false);
   let settingsOpen = $state(false);
   let settingsJump = $state(false);
@@ -55,6 +58,28 @@
   let wheel: WheelMachine;
   let jackpot: JackpotMachine;
   let race: RaceMachine;
+
+  // The result waits for the drawer and Settings to close: it would come up behind them, and take their keys.
+  const shown = $derived(Boolean(won) && !drawerOpen && !settingsOpen);
+  $effect(() => {
+    if (won && shown) untrack(fanfare);
+  });
+
+  // Whatever lies on top has just closed: the second half of a double tap doesn't reach what's under it.
+  let settling = $state(false);
+  let covered = false;
+  $effect(() => {
+    const now = shown || drawerOpen || settingsOpen;
+    const closed = covered && !now;
+    covered = now;
+    if (!closed) return;
+    settling = true;
+    const timer = setTimeout(() => (settling = false), 400);
+    return () => {
+      clearTimeout(timer);
+      settling = false;
+    };
+  });
 
   // No update notice over a draw or its result (Dashboard's script reads this).
   $effect(() => void document.documentElement.toggleAttribute('data-notice-wait', busy || Boolean(won)));
@@ -87,7 +112,10 @@
     const p = people;
     unlock();
     if (p.length === 1 && app.once) {
-      reveal(p[0], { key: 'lastOne' }, app.ticket);
+      // Nothing to draw, but it's their turn: a ticket and a line in the last draws like everyone's.
+      const no = app.ticket++;
+      note(p[0]);
+      reveal(p[0], { key: 'lastOne' }, no);
       return;
     }
     if (p.length < 2) {
@@ -99,11 +127,15 @@
     app.ticket++;
     save();
     busy = true;
+    drawn = p;
     // Who wins is drawn here, before anything moves, and exactly uniformly; the machines only stage it.
     const w = fairIndex(p.length, word);
     const mode = app.mode;
     let quip: { key: Key; vars?: Record<string, string> };
+    let landed = false;
     try {
+      // The machines take over this list first (Everyone once has just taken the last winner out).
+      await tick();
       if (mode === 'wheel') {
         // A flick goes the way it was flicked; the ticket, Space and a tap go the way Settings says.
         const turn = app.tune.wheel.turn;
@@ -116,19 +148,27 @@
       } else {
         quip = await race.run(w);
       }
+      landed = true;
     } finally {
       busy = false;
+      if (!landed) drawn = null;
     }
-    app.history.unshift({ n: p[w].n, c: p[w].c, mode, t: Date.now() });
-    app.history = app.history.slice(0, 12);
-    save();
+    note(p[w]);
     reveal(p[w], quip, no);
+  }
+
+  function note(p: Person) {
+    app.history = [{ n: p.n, c: p.c, mode: app.mode, t: Date.now() }, ...app.history].slice(0, 12);
+    save();
   }
 
   /** `no` is the number on the ticket that was pressed; the prize carries it. */
   function reveal(winner: Person, quip: { key: Key; vars?: Record<string, string> }, no: number) {
     won = { winner, quip, no, from: footEl.querySelector('button')?.getBoundingClientRect() ?? null };
-    announce = t('drawn', { name: winner.n });
+  }
+
+  function fanfare() {
+    announce = t('drawn', { name: won!.winner.n });
     if (!reduced) {
       machineEl.classList.remove('shake');
       void machineEl.offsetWidth;
@@ -142,6 +182,7 @@
     if (!won) return;
     const { winner } = won;
     won = null;
+    drawn = null;
     if (app.mode === 'wheel') wheel.settle();
     if (app.mode === 'slots') jackpot.settle();
     if (app.once) {
@@ -183,22 +224,24 @@
   // The keyboard, for the laptop in the meeting: Space draws, 1 2 3 pick the mode. The reveal, the
   // drawer and the sheet handle their own keys.
   function keydown(e: KeyboardEvent) {
+    // A held key is one press: it would draw again and again.
+    if (e.repeat && (e.key === ' ' || e.key === 'Enter') && e.target instanceof HTMLButtonElement) e.preventDefault();
     if (won || drawerOpen || settingsOpen || e.metaKey || e.ctrlKey || e.altKey) return;
     const target = e.target as HTMLElement;
     if (target.closest('input, textarea, select, [contenteditable], ewo-sheet')) return;
     if (e.key === ' ' && !(target instanceof HTMLButtonElement)) {
       e.preventDefault();
-      void go();
+      if (!e.repeat) void go();
     } else if (['1', '2', '3'].includes(e.key)) {
       setMode(MODES[Number(e.key) - 1]);
     }
   }
 </script>
 
-<svelte:window onkeydown={keydown} />
+<svelte:window onkeydown={keydown} onstorage={(e) => follow(e, busy || Boolean(won))} />
 
 <Canopy live={busy} />
-<div class="app" class:live={busy}>
+<div class="app" class:live={busy} class:settling inert={shown || drawerOpen}>
   <Bar count={people.length} onnames={() => (drawerOpen = true)} onhorn={horn} onsettings={() => (settingsOpen = true)} />
   <div class="stage">
     <div class="side left">
@@ -206,13 +249,13 @@
     </div>
     <div class="machine" bind:this={machineEl}>
         <div class="slot" hidden={app.mode !== 'wheel'}>
-          <WheelMachine bind:this={wheel} {people} active={app.mode === 'wheel'} hooks={wheelHooks} />
+          <WheelMachine bind:this={wheel} people={onShow} active={app.mode === 'wheel'} hooks={wheelHooks} />
         </div>
         <div class="slot" hidden={app.mode !== 'slots'}>
-          <JackpotMachine bind:this={jackpot} {people} drama={app.drama} tune={app.tune.slots} {reduced} {random} onpull={() => void go()} />
+          <JackpotMachine bind:this={jackpot} people={onShow} drama={app.drama} tune={app.tune.slots} {reduced} {random} onpull={() => void go()} />
         </div>
         <div class="slot" hidden={app.mode !== 'race'}>
-          <RaceMachine bind:this={race} {people} drama={app.drama} tune={app.tune.race} {reduced} {random} />
+          <RaceMachine bind:this={race} people={onShow} drama={app.drama} tune={app.tune.race} {reduced} {random} />
         </div>
     </div>
     <div class="side right">
@@ -225,10 +268,13 @@
   </footer>
 </div>
 
-<Drawer bind:open={drawerOpen} {busy} ontoast={toast} />
+<Drawer bind:open={drawerOpen} busy={busy || Boolean(won)} ontoast={toast} />
 <Settings bind:open={settingsOpen} bind:jump={settingsJump} />
-{#if won}
-  <Reveal winner={won.winner} quip={won.quip} once={app.once} mode={app.mode} ticket={won.no} from={won.from} {reduced} onagain={() => close(true)} ondone={() => close(false)} />
+{#if won && shown}
+  <!-- The last of a round follows the one before without a draw: a ticket of its own all the same. -->
+  {#key won}
+    <Reveal winner={won.winner} quip={won.quip} once={app.once} mode={app.mode} ticket={won.no} from={won.from} {reduced} onagain={() => close(true)} ondone={() => close(false)} />
+  {/key}
 {/if}
 <div class="toast" class:on={toastText} role="status" aria-live="polite">{toastText}</div>
 <p class="sr-only" aria-live="assertive">{announce}</p>
@@ -242,6 +288,9 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
     padding-top: calc(var(--canopy) + 18px + env(safe-area-inset-top, 0px));
     padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .app.settling {
+    pointer-events: none;
   }
   .stage {
     display: grid;
@@ -309,7 +358,7 @@
     }
   }
   /* A phone: the signs become rows under the bar, the machine takes the width. */
-  @media (max-width: 760px) {
+  @media (max-width: 760px) and (not ((orientation: landscape) and (max-height: 480px))) {
     .stage {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto auto minmax(0, 1fr);
@@ -326,6 +375,20 @@
     }
     .foot {
       padding-bottom: 8px;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 480px) {
+    .app {
+      padding-top: calc(var(--canopy) + 6px + env(safe-area-inset-top, 0px));
+    }
+    .stage {
+      padding: 0 max(var(--gutter), env(safe-area-inset-right, 0px)) 0 max(var(--gutter), env(safe-area-inset-left, 0px));
+    }
+    .foot {
+      padding-block: 2px 6px;
+    }
+    .keys {
+      display: none;
     }
   }
   .toast {

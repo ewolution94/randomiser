@@ -28,11 +28,15 @@
     };
   });
 
-  function add(text: string) {
+  /** Adds the names; returns the ones there was no room for. */
+  function add(text: string): string[] {
     let added = 0;
-    for (const n of parseNames(text)) {
+    const names = parseNames(text);
+    let left: string[] = [];
+    for (const [i, n] of names.entries()) {
       if (app.names.length >= MAX_NAMES) {
         ontoast(t('full'));
+        left = names.slice(i);
         break;
       }
       if (app.names.some((x) => x.n.toLowerCase() === n.toLowerCase())) continue;
@@ -40,12 +44,12 @@
       added++;
     }
     if (added) save();
+    return left;
   }
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
-    add(draft);
-    draft = '';
+    draft = add(draft).join(', ');
   }
 
   function paste(e: ClipboardEvent) {
@@ -62,8 +66,11 @@
     save();
   }
 
-  function remove(i: number) {
-    if (busy) return;
+  // The list moves up under the finger: a second tap right after the first would take out the next one.
+  let removedAt = -Infinity;
+  function remove(i: number, e: MouseEvent) {
+    if (busy || (e.detail && performance.now() - removedAt < 600)) return;
+    removedAt = performance.now();
     app.names.splice(i, 1);
     save();
   }
@@ -108,7 +115,7 @@
             <span>{x.n}</span>
             {#if x.out}<em>{t('outToday')}</em>{/if}
           </button>
-          <button type="button" class="del" aria-label={t('remove', { name: x.n })} disabled={busy} onclick={() => remove(i)}>×</button>
+          <button type="button" class="del" aria-label={t('remove', { name: x.n })} disabled={busy} onclick={(e) => remove(i, e)}>×</button>
         </li>
       {/each}
     </ul>
@@ -231,6 +238,7 @@
     margin: 0;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
   .names li {

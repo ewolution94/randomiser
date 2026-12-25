@@ -44,6 +44,9 @@ and ends on the winner.
   three rows tall, with `reelStrip` from Folio's `reel-strip.js`; on Max it uses the reel's `tease`.
 - **The duck race** (`src/components/RaceMachine.svelte`) moves each duck along a stroke curve
   `racePlan` laid out around the winner; only the ducks' transforms change.
+- **A draw keeps its list.** The machines show the names a draw began with until its result is closed
+  (`drawn` in `App.svelte`), so a name added meanwhile, or Everyone once taking the winner out, never
+  moves the slices under a wheel that's turning. The result waits for the drawer and Settings to close.
 - **Sounds** are made with Web Audio on the spot (`src/lib/sound.svelte.ts`): no files.
 - **Visit counts** go to [Census](https://github.com/ewolution94/census), the self-hosted counter on
   the NAS: no cookies, nothing stored on the device. `server/census.mjs` forwards `/_e.js` and `/_e`
@@ -58,6 +61,7 @@ npm run dev          # http://localhost:6920 (6900 is the NAS port)
 npm run check        # svelte-check / TypeScript
 npm test             # unit tests: the draw's staging, the machine settings, the Census forwarder (Node 24+)
 npm run test:sim     # local only: a million draws per list size on the real crypto source, checked for evenness
+node ../folio/e2e/run.mjs randomiser   # the browser tests (tests/e2e/app.mjs), local only, with Folio's checkout next door
 npm run build && npm start   # production server on :8080 (or --port 6921)
 ```
 

@@ -66,7 +66,7 @@
 }
 
 /* A phone: the signs sit in rows under the bar, so the machine has the width and less height. */
-@media (max-width: 760px) {
+@media (max-width: 760px) and (not ((orientation: landscape) and (max-height: 480px))) {
   :root {
     --bar: 52px;
     --wheel: min(100cqw, 100cqh - 16px);
@@ -74,6 +74,16 @@
     --cab: calc(100cqw - 40px);
     --race: 100cqw;
     --race-h: 100cqh;
+  }
+}
+
+/* A phone held sideways: the signs stay at the sides, and everything around the machine gets thin. */
+@media (orientation: landscape) and (max-height: 480px) {
+  :root {
+    --canopy: 14px;
+    --bar: 46px;
+    --side: 112px;
+    --row: clamp(26px, (100cqh - 124px) / 3, 64px);
   }
 }
 

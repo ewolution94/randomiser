@@ -172,10 +172,13 @@ export function sitOut(names: Name[], winner: { n: string; c: number }): { names
   return { names: next, fresh: false };
 }
 
+/** A name as it's kept: trimmed, 24 characters at most, an emoji never cut in half. */
+export const shortName = (s: string) => [...s.trim()].slice(0, 24).join('').trim();
+
 /** Names typed or pasted: split on commas, semicolons and line breaks, trimmed, 24 characters at most. */
 export function parseNames(text: string): string[] {
   return text
     .split(/[,;\n]+/)
-    .map((s) => s.trim().slice(0, 24))
+    .map((s) => shortName(s))
     .filter(Boolean);
 }

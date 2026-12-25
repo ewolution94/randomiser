@@ -67,7 +67,7 @@ export class WheelEngine {
   private tau = 0;
   private tauV = 0;
   private anim: Anim | null = null;
-  private drag: { a: number; t: number; moved: number; samples: { t: number; th: number }[] } | null = null;
+  private drag: { id: number; a: number; t: number; moved: number; samples: { t: number; th: number }[] } | null = null;
   private glow: { i: number; t0: number } | null = null;
   private needs = true;
   private running = false;
@@ -85,6 +85,7 @@ export class WheelEngine {
     cv.addEventListener('pointermove', this.move);
     cv.addEventListener('pointerup', this.up);
     cv.addEventListener('pointercancel', this.up);
+    cv.addEventListener('lostpointercapture', this.lost);
     this.resize = new ResizeObserver(() => this.layout());
     this.resize.observe(cv);
     document.fonts?.load(`400 20px ${FONT}`).then(() => {
@@ -100,6 +101,7 @@ export class WheelEngine {
     this.cv.removeEventListener('pointermove', this.move);
     this.cv.removeEventListener('pointerup', this.up);
     this.cv.removeEventListener('pointercancel', this.up);
+    this.cv.removeEventListener('lostpointercapture', this.lost);
   }
 
   setNames(list: Person[]) {
@@ -125,6 +127,7 @@ export class WheelEngine {
 
   stop() {
     this.running = false;
+    this.drag = null;
     cancelAnimationFrame(this.raf);
   }
 
@@ -233,7 +236,8 @@ export class WheelEngine {
       let label = this.names[i].n.toUpperCase();
       const w = g.measureText(label).width;
       if (w > maxW) {
-        fs = Math.max(this.S * 0.03, (fs * maxW) / w);
+        // A touch under: at the exact size, rounding left the text a hair too wide and it lost its end.
+        fs = Math.max(this.S * 0.03, ((fs * maxW) / w) * 0.98);
         g.font = `400 ${fs}px ${FONT}`;
       }
       while (g.measureText(label).width > maxW && label.length > 2) label = label.slice(0, -2) + '…';
@@ -474,15 +478,16 @@ export class WheelEngine {
   }
 
   private down = (e: PointerEvent) => {
-    if (this.hooks.busy() || this.anim || this.names.length < 2) return;
+    // One finger turns it, or the left mouse button; a second finger changes nothing.
+    if (this.drag || e.button > 0 || this.hooks.busy() || this.anim || this.names.length < 2) return;
     this.glow = null;
-    this.drag = { a: this.angleAt(e), t: e.timeStamp, moved: 0, samples: [{ t: e.timeStamp, th: this.theta }] };
+    this.drag = { id: e.pointerId, a: this.angleAt(e), t: e.timeStamp, moved: 0, samples: [{ t: e.timeStamp, th: this.theta }] };
     this.cv.setPointerCapture(e.pointerId);
   };
 
   private move = (e: PointerEvent) => {
     const d0 = this.drag;
-    if (!d0) return;
+    if (!d0 || e.pointerId !== d0.id) return;
     const a = this.angleAt(e);
     let d = a - d0.a;
     if (d > Math.PI) d -= TAU;
@@ -494,9 +499,14 @@ export class WheelEngine {
     while (d0.samples.length > 2 && e.timeStamp - d0.samples[0].t > 120) d0.samples.shift();
   };
 
+  /** The hold is gone without a release (another machine picked, a dialog): the wheel follows nobody. */
+  private lost = (e: PointerEvent) => {
+    if (this.drag?.id === e.pointerId) this.drag = null;
+  };
+
   private up = (e: PointerEvent) => {
     const d0 = this.drag;
-    if (!d0) return;
+    if (!d0 || e.pointerId !== d0.id) return;
     const first = d0.samples[0];
     const v = (this.theta - first.th) / Math.max(0.016, (e.timeStamp - first.t) / 1000);
     const tap = d0.moved < 0.05 && e.timeStamp - d0.t < 300;

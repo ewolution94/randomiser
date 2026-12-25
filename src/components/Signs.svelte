@@ -30,13 +30,16 @@
     ondrama: (d: Drama) => void;
     ontune?: () => void;
   } = $props();
+
+  /** A click leaves no focus behind, so Space still draws afterwards; the keyboard keeps its place. */
+  const letGo = (e: MouseEvent) => e.detail && (e.currentTarget as HTMLElement).blur();
 </script>
 
 {#if kind === 'modes'}
   <nav class="signs" aria-label={t('mode')}>
     <span class="cap" aria-hidden="true">{t('mode')}</span>
     {#each MODES as m, i (m)}
-      <button type="button" class="sign" aria-pressed={mode === m} {disabled} onclick={() => onmode(m)}>
+      <button type="button" class="sign" aria-pressed={mode === m} {disabled} onclick={(e) => (letGo(e), onmode(m))}>
         <svg viewBox="0 0 24 24" aria-hidden="true">{@html MODE_ICON[m]}</svg>
         <span>{t(m)}</span>
         <small aria-hidden="true">{i + 1}</small>
@@ -47,7 +50,7 @@
   <div class="signs drama" role="radiogroup" aria-label={t('drama')}>
     <span class="cap" aria-hidden="true">{t('drama')}</span>
     {#each DRAMAS as d (d)}
-      <button type="button" class="sign" role="radio" aria-checked={drama === d} onclick={() => ondrama(d)}>
+      <button type="button" class="sign" role="radio" aria-checked={drama === d} onclick={(e) => (letGo(e), ondrama(d))}>
         <span>{t(d)}</span>
       </button>
     {/each}
@@ -175,7 +178,7 @@
     }
   }
   /* A phone: a row of compact signs under the bar. */
-  @media (max-width: 760px) {
+  @media (max-width: 760px) and (not ((orientation: landscape) and (max-height: 480px))) {
     .signs {
       grid-auto-flow: column;
       grid-auto-columns: 1fr;
@@ -201,6 +204,20 @@
       padding: 7px 4px;
       font-size: 13px;
       box-shadow: 0 3px 0 rgba(29, 42, 92, 0.18);
+    }
+  }
+  /* A phone held sideways: the words alone. */
+  @media (orientation: landscape) and (max-height: 480px) {
+    .cap,
+    .sign svg,
+    .sign small {
+      display: none;
+    }
+    .sign,
+    .drama .sign {
+      width: 108px;
+      padding: 9px 4px;
+      font-size: 14px;
     }
   }
 </style>

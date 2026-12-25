@@ -75,13 +75,19 @@
     return () => a.cancel();
   });
 
+  // A tap or a press of Space meant for the draw, a moment too late, isn't an answer to the result.
+  const since = performance.now();
+  const early = () => performance.now() - since < 600;
+  const press = (e: MouseEvent, act: () => void) => void ((e.detail && early()) || act());
+
+  // Space is a new ticket wherever the focus is (it starts on Done, which Enter presses).
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       e.preventDefault();
       ondone();
-    } else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
+    } else if (e.key === ' ') {
       e.preventDefault();
-      onagain();
+      if (!e.repeat && !early()) onagain();
     }
   }
 </script>
@@ -107,8 +113,8 @@
         <h2 class="name" id="winner-name">{winner.n}</h2>
         <p class="quip">{t(quip.key, quip.vars)}</p>
         <div class="actions">
-          <button type="button" class="again" onclick={onagain}>{once ? t('next') : t('again')}<kbd>Space</kbd></button>
-          <button type="button" class="done" bind:this={done} onclick={ondone}>{t('done')}<kbd>Esc</kbd></button>
+          <button type="button" class="again" onclick={(e) => press(e, onagain)}>{once ? t('next') : t('again')}<kbd>Space</kbd></button>
+          <button type="button" class="done" bind:this={done} onclick={(e) => press(e, ondone)}>{t('done')}<kbd>Esc</kbd></button>
         </div>
       </div>
       <div class="cover" aria-hidden="true"><b>{t(`go_${mode}`)}</b><small>{serial}</small></div>
