@@ -50,7 +50,7 @@
     font: 700 10px/1 var(--body);
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #ffe7a3;
+    color: var(--cream);
   }
   .go:active:not(:disabled) {
     transform: translateY(4px);

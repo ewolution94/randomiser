@@ -7,7 +7,7 @@
 <script lang="ts">
   import { lockScroll } from '../../vendor/ewo/elements/scroll-lock.js';
   import { i18n, t } from '../lib/i18n.svelte';
-  import { parseNames } from '../lib/staging';
+  import { numbered, parseNames } from '../lib/staging';
   import { MAX_NAMES, app, nextPaint, paint, save, type Draw } from '../lib/state.svelte';
 
   let { open = $bindable(false), busy, ontoast }: { open?: boolean; busy: boolean; ontoast: (text: string) => void } = $props();
@@ -33,16 +33,26 @@
     let added = 0;
     const names = parseNames(text);
     let left: string[] = [];
+    const taken = () => app.names.map((x) => x.n);
+    const lower = taken().map((x) => x.toLowerCase());
+    // The same list pasted once more, not eight people who share their names.
+    if (names.length > 1 && names.every((n) => lower.includes(n.toLowerCase()))) {
+      ontoast(t('allIn'));
+      return [];
+    }
+    const twice: string[] = [];
     for (const [i, n] of names.entries()) {
       if (app.names.length >= MAX_NAMES) {
         ontoast(t('full'));
         left = names.slice(i);
         break;
       }
-      if (app.names.some((x) => x.n.toLowerCase() === n.toLowerCase())) continue;
-      app.names.push({ n, c: nextPaint(), out: false });
+      const own = numbered(n, taken());
+      if (own !== n) twice.push(own);
+      app.names.push({ n: own, c: nextPaint(), out: false });
       added++;
     }
+    if (twice.length && !left.length) ontoast(twice.length === 1 ? t('twice', { name: twice[0] }) : t('twiceMany', { n: String(twice.length) }));
     if (added) save();
     return left;
   }

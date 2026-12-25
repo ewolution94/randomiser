@@ -175,6 +175,14 @@ export function sitOut(names: Name[], winner: { n: string; c: number }): { names
 /** A name as it's kept: trimmed, 24 characters at most, an emoji never cut in half. */
 export const shortName = (s: string) => [...s.trim()].slice(0, 24).join('').trim();
 
+/** A name that's in already gets the next free number: "Anna", then "Anna 2" (24 characters with it). */
+export function numbered(name: string, taken: string[]): string {
+  const has = new Set(taken.map((x) => x.toLowerCase()));
+  let next = name;
+  for (let k = 2; has.has(next.toLowerCase()); k++) next = `${[...name].slice(0, 23 - String(k).length).join('').trim()} ${k}`;
+  return next;
+}
+
 /** Names typed or pasted: split on commas, semicolons and line breaks, trimmed, 24 characters at most. */
 export function parseNames(text: string): string[] {
   return text

@@ -208,6 +208,26 @@ export default {
       assert.equal((await kept(page)).names.length, 30);
       assert.equal(await page.locator('#add-names').inputValue(), 'Yara, Zoe');
     },
+    'a second person with the same name is in with a number, the same list again isn’t': async (t) => {
+      const page = await open(t);
+      await page.locator('.bar .who').click();
+      const add = async (text) => { await page.locator('#add-names').fill(text); await page.keyboard.press('Enter'); };
+      await add('ben, Zoe');
+      const now = [...PEOPLE, 'ben 2', 'Zoe'];
+      assert.deepEqual((await kept(page)).names.map((x) => x.n), now);
+      await page.getByText('That name was in already: now ben 2 is too.').waitFor();
+      await add(PEOPLE.join(', '));
+      await page.getByText('These names are all in already.').waitFor();
+      assert.deepEqual((await kept(page)).names.map((x) => x.n), now);
+    },
+    '30 ducks fit a phone with Safari’s bars up': async (t) => {
+      const page = await open(t, { mode: 'race', names: names(Array.from({ length: 30 }, (_, i) => `Name ${i}`)) }, { ...t.PHONE, viewport: { width: 390, height: 664 } });
+      const last = await page.locator('.river .lane').nth(29).boundingBox();
+      const river = await page.locator('.river').boundingBox();
+      const foot = await page.locator('.foot .go').boundingBox();
+      assert.ok(last.y + last.height <= river.y + river.height, JSON.stringify([last, river]));
+      assert.ok(river.y + river.height <= foot.y, JSON.stringify([river, foot]));
+    },
     'a second finger or a machine changed in mid-turn doesn’t leave the wheel on the hand': async (t) => {
       const page = await open(t);
       const wheel = await page.locator('.wheel canvas').boundingBox();
@@ -266,10 +286,10 @@ export default {
       await drawer(page).waitFor();
       await page.locator('#add-names').fill('Anna, ben , Anna, ,Ben');
       await page.keyboard.press('Enter');
-      assert.deepEqual((await kept(page)).names.map((x) => x.n), ['Anna', 'ben']);
+      assert.deepEqual((await kept(page)).names.map((x) => x.n), ['Anna', 'ben', 'Anna 2', 'Ben 2']);
       await page.locator('.drawer .x').click();
       await page.locator('.foot .go').click();
-      assert.match(await winner(page), /^(Anna|ben)$/i);
+      assert.match(await winner(page), /^(Anna|ben)( 2)?$/i);
     },
     'Max drama, less motion: every machine still ends on its winner': async (t) => {
       for (const mode of ['wheel', 'slots', 'race']) {

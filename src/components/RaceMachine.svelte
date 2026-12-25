@@ -35,8 +35,9 @@
     const n = Math.max(1, people.length);
     const measure = () => {
       const h = box?.clientHeight ?? 0;
-      // As thin as 14 px, so every duck fits however short the window (the river clips).
-      lane = Math.round(Math.max(14, Math.min(56, (h - 70) / n)));
+      // As thin as 8 px, so 30 ducks fit a phone with Safari's bars up (the river clips). Not rounded:
+      // half a pixel times 30 is a lane. 76: the board, its gap and the trough's edges.
+      lane = Math.floor(Math.max(8, Math.min(56, (h - 76) / n)) * 10) / 10;
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -272,13 +273,13 @@
     min-width: 0;
     white-space: nowrap;
     overflow: hidden;
-    font: 800 clamp(13px, 1.1vw, 16px) / 1 var(--body);
+    font: 800 min(clamp(13px, 1.1vw, 16px), calc(var(--lh) - 1px)) / 1 var(--body);
   }
   .name::before {
     content: '';
     flex: none;
-    width: 10px;
-    height: 10px;
+    width: min(10px, calc(var(--lh) - 3px));
+    aspect-ratio: 1;
     border-radius: 50%;
     background: var(--c);
     box-shadow: 0 0 0 1.5px var(--navy);
@@ -287,7 +288,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     background: var(--paper);
-    padding: 3px 6px 2px;
+    padding: clamp(0px, calc((var(--lh) - 14px) / 2), 3px) 6px clamp(0px, calc((var(--lh) - 16px) / 2), 2px);
     border-radius: 4px;
   }
   .won .name span {

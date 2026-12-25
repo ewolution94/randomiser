@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Node runs the TypeScript directly (type stripping, Node 24).
-import { contactAngle, fairIndex, jackpotRows, parseNames, pickIndex, raceAt, racePlan, sitOut, sliceAt, wheelSpin } from '../src/lib/staging.ts';
+import { contactAngle, fairIndex, jackpotRows, numbered, parseNames, pickIndex, raceAt, racePlan, sitOut, sliceAt, wheelSpin } from '../src/lib/staging.ts';
 import { wheelTurns } from '../src/lib/tune.ts';
 import { reelStrip } from '../vendor/ewo/elements/reel-strip.js';
 
@@ -236,4 +236,10 @@ test('everyone once: winners sit out until all have had a turn, then all come ba
 test('names split on commas, semicolons and lines, trimmed and kept short', () => {
   assert.deepEqual(parseNames(' Anna, Ben;Chris\nDilara ,, '), ['Anna', 'Ben', 'Chris', 'Dilara']);
   assert.equal(parseNames('A very long name that goes on and on')[0].length, 24);
+});
+
+test('a name that is in already gets the next free number', () => {
+  assert.equal(numbered('Anna', ['Ben']), 'Anna');
+  assert.equal(numbered('anna', ['Anna', 'ANNA 2']), 'anna 3');
+  assert.equal(numbered('Abcdefghijklmnopqrstuvwx', ['Abcdefghijklmnopqrstuvwx']), 'Abcdefghijklmnopqrstuv 2');
 });

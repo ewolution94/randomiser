@@ -6,6 +6,8 @@
     "sounds": { "family": true }
   },
   "notices": [
+    {"note": "Two people with the same name can both be in the draw, the second with a number.", "title": {"en": "Two Annas, both in the draw", "de": "Zweimal Anna? Beide im Topf"}, "body": {"de": "Gibt es einen Namen schon, kommt die zweite Person mit einer Nummer dazu, etwa als „Anna 2“. Bisher fiel sie einfach weg."}, "href": "/"},
+    {"note": "The duck race fits up to 30 ducks on a phone.", "title": {"en": "30 ducks on a phone", "de": "30 Enten auf dem Handy"}, "body": {"de": "Bei mehr als 14 Namen waren unten Enten abgeschnitten. Jetzt werden die Bahnen schmaler, und alle schwimmen mit."}, "href": "/"},
     {"note": "With Everyone once, the wheel and the jackpot always stop on the name that was drawn.", "title": {"en": "The wheel shows who was drawn", "de": "Das Rad zeigt, wer gezogen wurde"}, "body": {"de": "Mit „Jeder einmal“ blieb das Rad nach „Nächste Runde“ manchmal auf einem anderen Namen stehen als dem gezogenen. Jetzt passen beide immer zusammen."}, "href": "/"},
     {"note": "Space draws a new ticket right from the result.", "title": {"en": "Space draws again", "de": "Leertaste zieht weiter"}, "body": {"de": "Beim Ergebnis zieht die Leertaste jetzt wirklich ein neues Los, wie es auf dem Knopf steht. Enter oder Esc schließt."}, "href": "/"},
     {"note": "On a phone held sideways, the machines, the signs and the ticket all have their place.", "title": {"en": "Fits a phone held sideways", "de": "Passt aufs Handy im Querformat"}, "body": {"de": "Im Querformat lagen Schilder, Automat und Los übereinander. Jetzt hat alles seinen Platz."}, "href": "/"}
