@@ -5,7 +5,7 @@
 // staging.ts (wheelSpin), already decided before it moves. From the desktop sketch
 // (plans/randomiser/desktop.html in the workspace).
 
-import { contactAngle, sliceAt, wheelSpin, type Drama } from './staging';
+import { contactAngle, pickTrick, sliceAt, strain, wheelSpin, type Drama, type Trick } from './staging';
 import type { Person } from './state.svelte';
 
 const TAU = Math.PI * 2;
@@ -44,7 +44,7 @@ export type WheelHooks = {
   flick: (dir: number, power: number) => void;
 };
 
-type Anim = { start: number; pre: number; end: number; t0: number; T: number; fake: boolean; hold: number; creep: number; dir: number; C: number; w: number; decoy: number; rolled: boolean; resolve: (r: { decoy: number }) => void };
+type Anim = { start: number; pre: number; end: number; t0: number; T: number; trick: Trick; hold: number; creep: number; dir: number; C: number; w: number; decoy: number; rolled: boolean; resolve: (r: { decoy: number }) => void };
 
 export class WheelEngine {
   private ctx: CanvasRenderingContext2D;
@@ -141,8 +141,11 @@ export class WheelEngine {
     this.start();
     return new Promise((resolve) => {
       const n = this.names.length;
-      const s = wheelSpin({ theta: this.theta, n, w, dir, power, ...this.hooks.tune(), drama: this.hooks.drama(), random: this.hooks.random, reduced: this.hooks.reduced() });
-      this.anim = { start: this.theta, pre: s.pre, end: s.end, t0: performance.now(), T: s.duration, fake: s.fake, hold: 1100, creep: 1300, dir: dir < 0 ? -1 : 1, C: contactAngle(n), w, decoy: s.decoy, rolled: false, resolve };
+      const { random } = this.hooks;
+      const reduced = this.hooks.reduced();
+      const trick = pickTrick(this.hooks.drama(), n, random, reduced);
+      const s = wheelSpin({ theta: this.theta, n, w, dir, power, ...this.hooks.tune(), trick, random, reduced });
+      this.anim = { start: this.theta, pre: s.pre, end: s.end, t0: performance.now(), T: s.duration, trick, hold: strain(random), creep: 1300, dir: dir < 0 ? -1 : 1, C: contactAngle(n), w, decoy: s.decoy, rolled: false, resolve };
     });
   }
 
@@ -407,13 +410,13 @@ export class WheelEngine {
       this.theta = a.start + (a.pre - a.start) * (1 - Math.pow(1 - u, 3));
       if (!a.rolled && this.hooks.drama() !== 'chill' && u > 0.72) {
         a.rolled = true;
-        this.hooks.roll((a.T * 0.28 + (a.fake ? a.hold + a.creep : 0)) / 1000);
+        this.hooks.roll((a.T * 0.28 + (a.trick === 'none' ? 0 : a.hold + a.creep)) / 1000);
       }
-    } else if (a.fake && e < a.T + a.hold) {
-      // stuck against the neighbour's nail, creaking
+    } else if (a.trick !== 'none' && e < a.T + a.hold) {
+      // stuck against the nail between two names, creaking: over or back, it looks the same
       const h = (e - a.T) / a.hold;
       this.theta = a.pre + a.dir * a.C * 0.28 * Math.abs(Math.sin(h * Math.PI * 2.5)) * (1 - h * 0.6);
-    } else if (a.fake && e < a.T + a.hold + a.creep) {
+    } else if (a.trick !== 'none' && e < a.T + a.hold + a.creep) {
       const c = (e - a.T - a.hold) / a.creep;
       const s = c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
       this.theta = a.pre + (a.end - a.pre) * s;

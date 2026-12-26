@@ -178,6 +178,12 @@ export const sfx = {
     tone({ type: 'square', f: 988, t, d: 0.07, v: 0.07 });
     tone({ type: 'square', f: 1319, t: t + 0.07, d: 0.28, v: 0.07 });
   },
+  /** A duck asleep: one breath in, one out. */
+  snore() {
+    if (!live()) return;
+    hiss({ d: 0.4, v: 0.16, type: 'bandpass', f: 420, q: 4 });
+    tone({ type: 'sine', f: 190, f2: 120, t: 0.5, a: 0.06, d: 0.5, v: 0.12 });
+  },
   splash() {
     if (!live()) return;
     hiss({ d: 0.45, v: 0.35, type: 'lowpass', f: 1300, q: 0.6 });

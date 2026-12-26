@@ -5,8 +5,12 @@ export type SpinOptions = {
     /** The row in the middle at the start (default `rest`) and the one to land on (default the last). */
     from?: number;
     to?: number;
-    /** A near miss: stop one row short, strain at it, click over. `hold` is how long it strains (1100 ms). */
-    tease?: boolean;
+    /**
+     * A near miss: `true` or 'over' stops one row short, strains at it and clicks over; 'stay' strains on
+     * the target and stays. They look the same until then: mix them, or the near miss gives the result
+     * away. `hold` is how long it strains (1100 ms).
+     */
+    tease?: boolean | 'over' | 'stay';
     hold?: number;
 };
 /**

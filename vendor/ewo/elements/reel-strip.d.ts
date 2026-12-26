@@ -26,8 +26,12 @@ export type ReelMotionOptions = {
     to: number;
     /** ms from the tap to the landing, without a tease (default 2100). */
     duration?: number;
-    /** A near miss: stop one row short, strain at it for `hold` ms, then click over. */
-    tease?: boolean;
+    /**
+     * A near miss: strain at a row for `hold` ms. `true` or 'over' does it one row short and clicks over;
+     * 'stay' does it on the target and sinks back. Both look the same until then, so mix them: a reel
+     * that always clicks over tells everyone that the name it stopped on has lost.
+     */
+    tease?: boolean | 'over' | 'stay';
     hold?: number;
 };
 /** The motion's fixed parts, in ms: the pull back before the run, the click over after a tease. */
@@ -41,7 +45,7 @@ export declare const REEL: {
  * Where the reel stands `ms` into a spin, as a row index (fractional while it moves): a short
  * pull back, the run with an ease-out, a little past the last row and back onto it. With `tease`
  * (and at least two rows to run) it first stops one row short, strains at it, then clicks over
- * with a bounce. `total` is the whole spin in ms.
+ * with a bounce; with 'stay' it strains on the target and sinks back. `total` is the whole spin in ms.
  */
 export declare function reelMotion({ from, to, duration, tease, hold }: ReelMotionOptions): {
     total: number;

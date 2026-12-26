@@ -2,16 +2,16 @@
   The jackpot: Folio's shared reel (<ewo-slot-reel>, the same one Aale Spiele's draw runs on) in a
   red-lacquer cabinet with brass, a ring of bulbs and a lever. Three rows show, the payline in the
   middle. A spin runs a strip from the name on show to the winner (Folio's reelStrip), as long and as
-  fast as Settings → Machines says (tune.ts); on Max it
-  stops one short on the near miss, strains, and clicks over. The rows are written straight into
-  the reel (the element moves them), not through Svelte.
+  fast as Settings → Machines says (tune.ts); on Max it mostly strains at the end, and as often stays
+  where it is as it clicks over to the next name (staging.ts, pickTrick). The rows are written
+  straight into the reel (the element moves them), not through Svelte.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { reelStrip } from '../../vendor/ewo/elements/reel-strip.js';
   import type { EwoSlotReel } from '../../vendor/ewo/elements/slot-reel.js';
   import { t } from '../lib/i18n.svelte';
-  import { jackpotRows, type Drama } from '../lib/staging';
+  import { jackpotRows, pickTrick, strain, type Drama } from '../lib/staging';
   import { poolKey, type Person } from '../lib/state.svelte';
   import { sfx } from '../lib/sound.svelte';
   import { reelSteps, type Pace } from '../lib/tune';
@@ -58,13 +58,13 @@
   }
 
   /** The reel at rest: the row on show with its neighbours. */
-  function rest(i: number, hit = false) {
+  function rest(i: number, hit = false, below = -1) {
     const n = people.length;
     if (!n) {
       reel.replaceChildren(blank(), blank(), blank());
       return;
     }
-    reel.replaceChildren(...[(i + n - 1) % n, i, (i + 1) % n].map((k, j) => cell(people[k], hit && j === 1)));
+    reel.replaceChildren(...[(i + n - 1) % n, i, below < 0 ? (i + 1) % n : below].map((k, j) => cell(people[k], hit && j === 1)));
   }
 
   function buildBulbs() {
@@ -133,30 +133,35 @@
   export async function spin(w: number): Promise<{ decoy: number }> {
     pull();
     const n = people.length;
-    const tease = drama === 'max' && !reduced && n > 1;
+    const trick = pickTrick(drama, n, random, reduced);
     const strip = reelStrip(n, w, reelSteps(tune.seconds, tune.pace) + Math.floor(random() * 4), current, random);
-    const rows = jackpotRows(n, strip);
+    // The name under the winner: any other one. When it strains, that's the one it might click on to.
+    const rows = jackpotRows(n, strip, random);
+    const below = rows[rows.length - 1];
     reel.replaceChildren(...rows.map((i) => cell(people[i])));
     win = false;
     live = true;
     sub = { key: 'spinning' };
     const duration = tune.seconds * 1000;
-    const decoy = tease ? strip[strip.length - 2] : -1;
+    const hold = strain(random);
+    // The name it strains on, and the one it nearly was: the row before, or the one it didn't click on to.
+    const shown = trick === 'over' ? strip[strip.length - 2] : w;
+    const decoy = trick === 'over' ? shown : trick === 'back' ? below : -1;
     let timer = 0;
-    if (tease) {
+    if (trick !== 'none') {
       timer = window.setTimeout(() => {
         sfx.clunk();
         bump();
-        sub = { key: 'near', name: people[decoy].n };
-        sfx.roll(1.5);
+        sub = { key: 'near', name: people[shown].n };
+        sfx.roll((hold + 400) / 1000);
       }, duration);
     }
-    await reel.spin({ from: 1, to: rows.length - 2, duration, tease, hold: 1100 });
+    await reel.spin({ from: 1, to: rows.length - 2, duration, tease: trick === 'over' ? 'over' : trick === 'back' ? 'stay' : false, hold });
     clearTimeout(timer);
     sfx.clunk();
     bump();
     current = w;
-    rest(w, true);
+    rest(w, true, below);
     live = false;
     win = true;
     sub = { key: 'jackpot' };

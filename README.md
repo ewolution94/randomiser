@@ -7,8 +7,9 @@ The afternoon meeting's randomiser, drawn at the fair: a painted wheel, a jackpo
   red-lacquer cabinet with a reel of names and a lever. The **duck race** runs one duck per name
   down the pond, with a board calling the lead changes.
 - **Drama** decides the tricks: Chill (none), Normal (a drumroll, the race's 3-2-1 countdown), or
-  Max: the wheel stops against the neighbour's nail and creeps over, the reel stops one short and
-  clicks on, the race is won by a beak, and a clown horn joins the Tusch.
+  Max: the wheel and the reel mostly strain at the end, and as often stay as go on to the next name;
+  the race is often won by a beak, sometimes by a mile; the ducks barge, bite tails, scare each other,
+  squabble over bread, spin in whirlpools and nod off; and a clown horn joins the Tusch.
 - **Machines** (Settings) decide how long and how wild each one runs: the wheel's length (2 to 20 s),
   speed and direction; the jackpot's length (1 to 10 s) and speed; the race's length (4 to 30 s) and
   how much the ducks overtake. The defaults are the old Normal. On the laptop, the stopwatch plaque
@@ -32,18 +33,22 @@ There's no API and no state on the server. `src/lib/staging.ts` holds the draw: 
 first from the browser's crypto random source (`fairIndex`: 32-bit words, exactly uniform, a word past
 the last full multiple of the list's length drawn again instead of scaled), and each mode only stages
 its way to a result that is already fixed. The flick, the length and the Drama change the show, never
-who wins. Every draw goes into the last draws with its time and the ticket number counts up, so a
+who wins. And the show gives nothing away: a machine that strains goes either way with even odds, and
+the race is an honest one, never bent towards the winner. Every draw goes into the last draws with its time and the ticket number counts up, so a
 re-draw is in plain sight; there's nothing to clear them in the app. Its pure functions are tested (`tests/staging.test.mjs`): the wheel
-always rests in the winner's slice, the near miss shows the neighbour, the race's winner always
-crosses first and the others never paddle backwards, the jackpot's strip starts on the name on show
-and ends on the winner.
+always rests in the winner's slice, a near miss looks the same whichever way it ends, the race's winner
+always crosses first and the others never paddle backwards, whoever leads might win and might not at
+every point of the race, the jackpot's strip starts on the name on show and ends on the winner.
 
 - **The wheel** (`src/lib/wheel.ts`) is one canvas. The face is drawn once per list of names; a frame
   only turns it, draws the bulbs and the pointer, whose spring the nails push aside.
 - **The jackpot** is Folio's shared reel, `<ewo-slot-reel>` (the same one Aale Spiele's draw runs on),
-  three rows tall, with `reelStrip` from Folio's `reel-strip.js`; on Max it uses the reel's `tease`.
-- **The duck race** (`src/components/RaceMachine.svelte`) moves each duck along a stroke curve
-  `racePlan` laid out around the winner; only the ducks' transforms change.
+  three rows tall, with `reelStrip` from Folio's `reel-strip.js`; on Max it uses the reel's `tease`,
+  `over` or `stay` (`pickTrick`).
+- **The duck race** (`src/components/RaceMachine.svelte`) plays a race
+  `racePlan` ran beforehand: every duck by the same rules, whole races until one ends the way the
+  drama wants (a beak, a length, a mile, whoever wins it), then the lanes turned so its winner is the
+  drawn name. The antics on Max happen inside that race and change it. Only transforms move.
 - **A draw keeps its list.** The machines show the names a draw began with until its result is closed
   (`drawn` in `App.svelte`), so a name added meanwhile, or Everyone once taking the winner out, never
   moves the slices under a wheel that's turning. The result waits for the drawer and Settings to close.

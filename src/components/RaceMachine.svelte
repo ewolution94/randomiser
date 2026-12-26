@@ -1,13 +1,13 @@
 <!--
   The duck race from the pond stall: a lane per name in a wooden trough, the names on little tags,
-  a commentary board above. Every duck paddles in strokes towards a finish staging.ts planned
-  around the winner (racePlan), so the lead changes by itself and the board calls it; how long the
-  race runs and how much they overtake comes from Settings → Machines. Only the ducks' transforms
-  move.
+  a commentary board above. The race is an honest one from staging.ts (racePlan), its lanes turned so
+  the drawn name wins, and the board calls it; how long it runs and how much they overtake comes from
+  Settings → Machines. On Max the ducks get in each other's way: racePlan's antics are part of the
+  race, and here they get their move, a speech bubble and a line on the board. Only transforms move.
 -->
 <script lang="ts">
   import { t, type Key } from '../lib/i18n.svelte';
-  import { raceAt, racePlan, type Drama, type Overtaking } from '../lib/staging';
+  import { raceAt, racePlan, type Antic, type Drama, type Overtaking } from '../lib/staging';
   import type { Person } from '../lib/state.svelte';
   import { sfx } from '../lib/sound.svelte';
 
@@ -30,6 +30,10 @@
   let won = $state(-1);
   let lane = $state(40);
 
+  /** What a duck is up to in an antic: its part, the way to the other duck, and where its bubble has room. */
+  type Fx = { kind: Antic['kind']; role: 'a' | 'b'; way: number; front: boolean; ms: number; id: number };
+  let fx = $state<Record<number, Fx>>({});
+
   // The lanes share the height the stage gives the river (measured, so it follows the window).
   $effect(() => {
     const n = Math.max(1, people.length);
@@ -50,6 +54,7 @@
     void people;
     won = -1;
     line = { key: 'r_start' };
+    fx = {};
     for (const d of ducks) if (d) d.style.transform = '';
   });
 
@@ -61,11 +66,30 @@
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const pick = <T,>(list: T[]) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
 
+  /** The ducks in an antic: the two of them, and for a scare the one on the other side too. */
+  function cast(q: Antic, n: number): [number, 'a' | 'b', number][] {
+    if (q.b < 0) return [[q.a, 'a', 0]];
+    const both: [number, 'a' | 'b', number][] = [[q.a, 'a', q.b - q.a], [q.b, 'b', q.a - q.b]];
+    const other = 2 * q.a - q.b;
+    if (q.kind === 'scare' && other >= 0 && other < n) both.push([other, 'b', q.a - other]);
+    return both;
+  }
+
+  const NOISE: Record<Antic['kind'], () => void> = {
+    barge: () => (sfx.clunk(), sfx.quack(0.1)),
+    tow: () => (sfx.quack(), sfx.quack(0.35)),
+    scare: () => (sfx.quack(), sfx.quack(0.12), sfx.quack(0.24)),
+    bread: () => (sfx.splash(), sfx.quack(0.3), sfx.quack(0.5), sfx.quack(0.8)),
+    whirl: () => sfx.splash(),
+    nap: () => sfx.snore(),
+  };
+
   export async function run(w: number): Promise<{ key: Key; vars?: Record<string, string> }> {
     const n = people.length;
     const names = people.map((p) => p.n);
-    const { curves, runnerUp } = racePlan(n, w, drama, random, tune.overtaking, tune.seconds);
+    const { curves, runnerUp, antics } = racePlan(n, w, drama, random, tune.overtaking, tune.seconds, reduced);
     won = -1;
+    fx = {};
     for (const d of ducks) if (d) d.style.transform = '';
     if (drama !== 'chill' && !reduced) {
       say({ key: 'r_marks' });
@@ -93,6 +117,8 @@
       let lastLine = 0;
       let leader = -1;
       let finished = false;
+      let begun = 0;
+      let playing: Antic[] = [];
       const frame = (now: number) => {
         const e = now - t0;
         const tt = e / T;
@@ -101,6 +127,19 @@
           pos[i] = tt < 1 ? raceAt(c, tt) : i === w ? 1 : Math.min(1.03, c.fin + (1 - Math.exp(-(tt - 1) * 4)) * 0.05);
           const d = ducks[i];
           if (d) d.style.transform = `translate3d(${(pos[i] * span).toFixed(1)}px, 0, 0)`;
+        }
+        if (playing.some((q) => tt >= q.to)) {
+          for (const q of playing) if (tt >= q.to) for (const [i] of cast(q, n)) delete fx[i];
+          playing = playing.filter((q) => tt < q.to);
+        }
+        while (begun < antics.length && tt >= antics[begun].from) {
+          const q = antics[begun++];
+          playing.push(q);
+          // The bubble goes where there's more room, in front or behind.
+          for (const [i, role, way] of cast(q, n)) fx[i] = { kind: q.kind, role, way, front: pos[i] < (q.kind === 'bread' ? 0.4 : 0.5), ms: (q.to - q.from) * T, id: begun };
+          say({ key: `r_${q.kind}`, vars: { a: names[q.a], b: q.b < 0 ? '' : names[q.b] } });
+          NOISE[q.kind]();
+          lastLine = e;
         }
         if (!finished && tt > 0.14 && e - lastCheck > 320) {
           lastCheck = e;
@@ -115,7 +154,7 @@
             lastLine = e;
           } else if (e - lastLine > 1500) {
             if (tt > 0.65 && first[0] - second[0] < 0.05) say({ key: pick(['r_late_1', 'r_late_2', 'r_late_3'] as Key[]), vars: { a: names[first[1]], b: names[second[1]] } });
-            else say({ key: pick(['r_mid_1', 'r_mid_2', 'r_mid_3', 'r_mid_4'] as Key[]), vars: { z: names[last[1]] } });
+            else say({ key: pick((antics.length ? ['r_mid_3', 'r_mid_4'] : ['r_mid_1', 'r_mid_2', 'r_mid_3', 'r_mid_4']) as Key[]), vars: { z: names[last[1]] } });
             lastLine = e;
           }
         }
@@ -145,10 +184,14 @@
   <div class="river">
     <ul class="lanes" class:racing>
       {#each people as p, i (p.n + '\u0000' + p.c)}
-        <li class="lane" class:won={won === i} style:--c={p.bg}>
+        <li class="lane" class:won={won === i} class:busy={fx[i]} style:--c={p.bg}>
           <span class="name"><span>{p.n}</span></span>
           <div class="track">
             <div class="duck" bind:this={ducks[i]}>
+              {#if fx[i]?.kind === 'whirl'}
+                <svg class="eddy" viewBox="0 0 64 40" aria-hidden="true"><path d="M32 20c4-3 10 0 8 5s-14 6-20 1-3-16 8-18 26 3 26 14-16 16-30 14S4 26 6 17" /></svg>
+              {/if}
+              <div class="antic {fx[i] ? `${fx[i].kind} ${fx[i].role}` : ''}" style:--way={fx[i]?.way ?? 0} style:--ms="{Math.round(fx[i]?.ms ?? 0)}ms">
               <div class="bob" style:animation-delay="{-((i * 0.37) % 1).toFixed(2)}s">
                 <svg viewBox="0 0 64 52" aria-hidden="true">
                   <ellipse class="wake" cx="30" cy="47" rx="26" ry="3.2" />
@@ -161,6 +204,15 @@
                   <circle class="glint" cx="48.3" cy="13.7" r="0.8" />
                 </svg>
               </div>
+              </div>
+              {#if fx[i]}
+                {#if fx[i].kind === 'bread'}
+                  <svg class="bread" viewBox="0 0 30 20" aria-hidden="true"><path d="M3 9c-3-6 4-8 8-7h10c6-1 9 4 6 7v7c0 2-1 3-3 3H6c-2 0-3-1-3-3z" /></svg>
+                {/if}
+                {#key fx[i].id}
+                  <span class="says" class:front={fx[i].front} class:loud={fx[i].kind === 'scare' && fx[i].role === 'a'} aria-hidden="true">{t(`b_${fx[i].kind}_${fx[i].role}` as Key)}</span>
+                {/key}
+              {/if}
             </div>
           </div>
         </li>
@@ -317,6 +369,201 @@
   }
   .won .bob {
     animation: hop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 3;
+  }
+  /* The antics (Max): the duck leaves its lane a little, so its lane lets it. */
+  .lane.busy {
+    overflow: visible;
+    z-index: 1;
+  }
+  .antic {
+    transform-origin: 50% 60%;
+  }
+  .barge.a {
+    animation: shove var(--ms) ease-out;
+  }
+  .barge.b {
+    animation: tumble var(--ms) ease-in-out;
+  }
+  .tow.a {
+    animation: cling var(--ms) ease-in-out;
+  }
+  .tow.b {
+    animation: dragged 0.18s ease-in-out infinite alternate;
+  }
+  .scare.a {
+    animation: holler var(--ms) ease-out;
+  }
+  .scare.b {
+    animation: startle var(--ms) ease-out;
+  }
+  .antic.bread {
+    animation: peck 0.16s ease-in-out infinite alternate;
+  }
+  .whirl.a {
+    animation: whirl var(--ms) cubic-bezier(0.4, 0, 0.7, 1);
+  }
+  .nap.a {
+    animation: nap var(--ms) ease-in-out;
+  }
+  @keyframes shove {
+    25% {
+      translate: 12% calc(var(--way) * var(--lh) * 0.45);
+      rotate: calc(var(--way) * 14deg);
+    }
+    45% {
+      translate: 0 0;
+    }
+  }
+  @keyframes tumble {
+    12% {
+      rotate: 0deg;
+    }
+    35%,
+    70% {
+      rotate: -180deg;
+      translate: 0 12%;
+    }
+    100% {
+      rotate: -360deg;
+    }
+  }
+  @keyframes cling {
+    15%,
+    85% {
+      translate: 8% calc(var(--way) * var(--lh) * 0.5);
+      rotate: calc(var(--way) * 10deg);
+      scale: 1.14 0.92;
+    }
+  }
+  @keyframes dragged {
+    from {
+      rotate: -14deg;
+      translate: -3% 0;
+    }
+    to {
+      rotate: -5deg;
+      translate: 3% 0;
+    }
+  }
+  @keyframes holler {
+    12%,
+    38% {
+      scale: 1.45;
+    }
+    25% {
+      scale: 1.2;
+    }
+    55% {
+      scale: 1;
+    }
+  }
+  @keyframes startle {
+    18% {
+      translate: 0 0;
+    }
+    34% {
+      translate: 0 -55%;
+      rotate: -24deg;
+      scale: 0.9 1.15;
+    }
+    55% {
+      translate: 0 0;
+      rotate: 6deg;
+      scale: 1.12 0.88;
+    }
+  }
+  @keyframes peck {
+    from {
+      rotate: -3deg;
+    }
+    to {
+      rotate: 16deg;
+    }
+  }
+  @keyframes whirl {
+    63% {
+      rotate: 1080deg;
+      scale: 0.86;
+    }
+    80% {
+      rotate: 1080deg;
+      scale: 1.25 0.85;
+    }
+    100% {
+      rotate: 1080deg;
+    }
+  }
+  @keyframes nap {
+    18%,
+    64% {
+      rotate: 26deg;
+      translate: 0 8%;
+    }
+    72% {
+      rotate: -20deg;
+      translate: 0 -35%;
+    }
+    88% {
+      rotate: 0deg;
+      translate: 0 0;
+    }
+  }
+  svg.bread {
+    position: absolute;
+    left: 104%;
+    top: 46%;
+    width: 38%;
+    fill: #d99a4e;
+    stroke: var(--wood-dark);
+    stroke-width: 1.6;
+  }
+  .eddy {
+    position: absolute;
+    inset: 18% -14% auto;
+    width: 128%;
+    fill: none;
+    stroke: var(--cream);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    opacity: 0.8;
+    animation: eddy 0.5s linear infinite;
+  }
+  @keyframes eddy {
+    to {
+      rotate: 360deg;
+    }
+  }
+  /* A speech bubble behind the duck, or in front of it while it's near the start. */
+  .says {
+    position: absolute;
+    right: calc(100% + 6px);
+    top: 42%;
+    translate: 0 -50%;
+    padding: 0.28em 0.6em;
+    border: 2px solid var(--navy);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--navy);
+    font: 400 clamp(10px, calc(var(--lh) * 0.34), 18px) / 1 var(--heavy);
+    white-space: nowrap;
+    animation: says 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .says.front {
+    right: auto;
+    left: calc(100% + 6px);
+  }
+  svg.bread ~ .says.front {
+    left: calc(145% + 6px);
+  }
+  .says.loud {
+    background: var(--mustard);
+    font-size: clamp(12px, calc(var(--lh) * 0.46), 25px);
+  }
+  @keyframes says {
+    from {
+      scale: 0.3;
+      opacity: 0;
+    }
   }
   @keyframes bob {
     from {
