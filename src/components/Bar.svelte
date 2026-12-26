@@ -32,7 +32,7 @@
     justify-content: space-between;
     gap: 12px;
     height: var(--bar);
-    padding: 0 var(--gutter);
+    padding: 0 var(--edge);
   }
   .logo {
     font: 400 clamp(26px, 2.6vw, 36px) / 1 var(--display);

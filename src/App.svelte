@@ -299,7 +299,7 @@
     align-items: center;
     gap: 16px;
     min-height: 0;
-    padding: 0 var(--gutter);
+    padding: 0 var(--edge);
   }
   .side {
     display: grid;

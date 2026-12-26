@@ -57,6 +57,8 @@
   --canopy: 44px;
   --bar: 56px;
   --gutter: clamp(16px, 2.5vw, 40px);
+  /* The buttons beside the draw and the bar's ends stay near it on a very wide monitor; the duck race keeps its full width. */
+  --edge: max(var(--gutter), (100% - 1700px) / 2);
   --side: clamp(132px, 11vw, 168px);
   --wheel: min(100cqh - 16px, 100cqw, 980px);
   --row: clamp(40px, (100cqh - 150px) / 3, 132px);

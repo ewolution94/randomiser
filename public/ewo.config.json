@@ -6,6 +6,7 @@
     "sounds": { "family": true }
   },
   "notices": [
+    {"note": "On a very wide screen, the buttons stay close to the draw.", "title": {"en": "Buttons closer to the draw", "de": "Knöpfe näher am Rad"}, "body": {"de": "Auf einem sehr breiten Bildschirm standen Modus und Drama ganz außen. Jetzt bleiben sie nah an Rad, Automat und Rennen."}, "href": "/"},
     { "note": "On Max drama nobody can call the winner early any more: near misses go either way, and big leads can hold.", "title": {"en": "Max drama is a surprise again", "de": "Maximal überrascht wieder"}, "body": {"de": "Bei Maximal kann niemand mehr den Gewinner früh erraten: Beinahe-Treffer gehen mal so, mal so aus, und ein großer Vorsprung kann halten."}, "href": "/" },
     { "note": "On Max drama the ducks barge, bite tails, squabble over bread, spin in whirlpools and nod off, and it changes the race.", "title": {"en": "The ducks misbehave", "de": "Die Enten benehmen sich daneben"}, "body": {"de": "Bei Maximal rempeln die Enten, beißen sich in den Bürzel, zanken sich um Brot, drehen sich im Strudel und schlafen ein, und das verändert das Rennen."}, "href": "/" },
     {"note": "Two people with the same name can both be in the draw, the second with a number.", "title": {"en": "Two Annas, both in the draw", "de": "Zweimal Anna? Beide im Topf"}, "body": {"de": "Gibt es einen Namen schon, kommt die zweite Person mit einer Nummer dazu, etwa als „Anna 2“. Bisher fiel sie einfach weg."}, "href": "/"},

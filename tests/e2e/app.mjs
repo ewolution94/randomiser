@@ -46,6 +46,7 @@ const underPointer = (page) =>
 const drawer = (page) => page.locator('.drawer.open');
 
 export default {
+  align: ['.bar', '.stage'],
   pages: [{ name: 'home', path: '/', ready: '.foot .go' }],
   themes: ['light'],
   seed: { [KEY]: JSON.stringify(state()) },
